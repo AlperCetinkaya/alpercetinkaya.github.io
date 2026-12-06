@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071c23">
+<title>Resif · ASCII Akvaryumu | Alper Çetinkaya</title>
+<style>
+  :root{color-scheme:dark;font:15px system-ui,sans-serif;color:#e4f7ef;background:#071c23}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 26% 0,#14383a,transparent 55%),#071c23}
+  main{width:min(100%,1400px);margin:auto;padding:clamp(15px,3vw,42px)}
+  header,footer,.title{display:flex;align-items:center;gap:1rem}
+  header,footer{justify-content:space-between}
+  header{margin:8px 0 18px}
+  .title{align-items:baseline;flex-wrap:wrap;gap:.45rem 1rem}
+  h1{margin:0;font:normal clamp(2.1rem,5vw,4rem)/1 Georgia,serif;letter-spacing:-.055em;color:#f8edcd}
+  .title span,footer,nav{font: .78rem/1.5 ui-monospace,monospace}
+  .title span{color:#acd9cc}
+  a{color:#b4cec8;text-underline-offset:.25em}
+  .glass{position:relative;overflow:hidden;border:1px solid #315c61;border-radius:14px;background:#08242e;box-shadow:0 18px 55px #01101570}
+  canvas{display:block;width:100%;height:clamp(320px,65svh,735px);touch-action:none}
+  button{position:absolute;right:12px;top:12px;padding:.55rem .85rem;color:#d5eee6;border:1px solid #457176;border-radius:2rem;background:#09262dde;font: .79rem ui-monospace,monospace;cursor:pointer}
+  :focus-visible{outline:2px solid #ffca7c;outline-offset:3px}
+  canvas:focus-visible{outline-offset:-4px}
+  footer{color:#bdd2cf;align-items:flex-start;gap:10px 22px;flex-wrap:wrap;padding:14px 1px}
+  ul{display:flex;flex-wrap:wrap;gap:5px 16px;margin:0;padding:0;list-style:none}
+  li::before{content:'●';color:var(--fish);margin-right:.38em}
+  p{margin:0} .touch{display:none}
+  @media(pointer:coarse){.touch{display:inline}.mouse{display:none}}
+  @media(max-width:580px){canvas{height:64svh;min-height:280px} footer{flex-direction:column} header{margin-top:2px} .title{gap:.4rem}}
+</style>
+</head>
+<body>
+<main>
+  <header><div class="title"><h1>Resif</h1><span>ASCII akvaryumu</span></div><nav><a href="../">← Ana sayfa</a></nav></header>
+  <div class="glass">
+    <canvas tabindex="0" aria-label="Canlı resif akvaryumu" aria-describedby="hint">Bu animasyon Canvas destekleyen bir tarayıcı gerektirir.</canvas>
+    <button type="button">Duraklat</button>
+  </div>
+  <footer><p id="hint"><span class="mouse">Balıklara fareyle yaklaş.</span><span class="touch">Balıkların yakınına dokun.</span></p>
+  <ul aria-label="Balık türleri"><li style="--fish:#ff995f">Palyaço</li><li style="--fish:#609bff">Mavi cerrah</li><li style="--fish:#ffd664">Kelebek</li><li style="--fish:#78d9cd">Melek</li><li style="--fish:#f68db8">Anthias</li></ul></footer>
+</main>
+<script type="module" src="./resif.js"></script>
+</body>
+</html>
