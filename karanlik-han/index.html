@@ -7,25 +7,25 @@
 <meta name="description" content="Bir Anadolu kervansarayında geçen, ASCII görünümlü kısa bir 3B keşif oyunu.">
 <title>Karanlık Han</title>
 <style>
-  :root { color-scheme: dark; --ink:#faf2dd; --dim:#b3bac8; --gold:#f7cb80; --edge:#353a44; }
+  :root { color-scheme: dark; --ink:#f6ede0; --dim:#b5bcc4; --gold:#ffd39a; --edge:#4b443e; }
   * { box-sizing:border-box; }
-  body { margin:0; min-width:280px; background:#090d14; color:var(--ink); font-family:system-ui,sans-serif; }
+  body { margin:0; min-width:280px; min-height:100svh; background:radial-gradient(ellipse at 52% -30%,#283843 0%,#111925 39%,#090c11 73%); color:var(--ink); font-family:system-ui,sans-serif; }
   button, a { -webkit-tap-highlight-color:transparent; }
   button { color:inherit; font:inherit; cursor:pointer; }
   button:focus-visible, a:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
-  main { width:min(1240px,100%); margin:auto; padding:clamp(16px,3.6vw,48px); }
+  main { width:min(1320px,100%); margin:auto; padding:clamp(16px,3.6vw,48px); }
   header, .hud, footer { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  header { margin-bottom:18px; }
-  h1 { font:normal clamp(32px,5vw,56px)/.94 Georgia,serif; letter-spacing:-.05em; margin:0; }
+  header { margin-bottom:22px; }
+  h1 { font:normal clamp(32px,5.5vw,69px)/.93 Georgia,serif; letter-spacing:-.055em; text-shadow:0 2px 32px #e0ad6540; margin:0; }
   header a { color:var(--dim); font-size:.8rem; text-decoration:none; white-space:nowrap; }
   header a:hover { color:var(--ink); }
-  .frame { background:#0b101a; border:1px solid var(--edge); overflow:hidden; border-radius:13px; }
-  .hud { min-height:53px; padding:10px 16px; background:#111722; font-size:.83rem; }
+  .frame { background:#101721; border:1px solid var(--edge); overflow:hidden; border-radius:9px; box-shadow:0 24px 65px #0009, 0 0 38px #90b7c30d; }
+  .hud { min-height:53px; padding:10px 16px; background:linear-gradient(90deg,#181a1e,#121c27); border-bottom:1px solid #ab885a45; font-size:.85rem; }
   .objective { margin:0; }
-  .count { font:600 .78rem ui-monospace,monospace; color:var(--gold); white-space:nowrap; }
-  .scene { height:clamp(350px,64svh,720px); position:relative; background:#080c13; isolation:isolate; }
+  .count { font:600 .78rem ui-monospace,monospace; color:var(--gold); white-space:nowrap; padding:5px 9px; border:1px solid #a775475c; border-radius:5px; background:#31291f64; }
+  .scene { height:clamp(350px,65svh,740px); position:relative; background:#080c13; isolation:isolate; }
   canvas { display:block; width:100%; height:100%; }
-  .scene::after { content:""; pointer-events:none; position:absolute; inset:0; box-shadow:inset 0 0 90px #0007; }
+  .scene::after { content:""; pointer-events:none; position:absolute; inset:0; background:linear-gradient(180deg,#060a141f,transparent 22%,transparent 85%,#04081057); box-shadow:inset 0 0 74px #03070d81; }
   .notice { position:absolute; z-index:1; bottom:17px; left:50%; transform:translateX(-50%); max-width:calc(100% - 24px); width:max-content; padding:8px 13px; border:1px solid #80643b; border-radius:6px; background:#11141bec; color:#ffe0a4; font-size:.82rem; text-align:center; margin:0; }
   .notice:empty { display:none; }
   .end { position:absolute; z-index:2; inset:0; display:grid; place-items:center; padding:14px; background:#080c14bc; }
@@ -37,8 +37,9 @@
   .controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; }
   kbd { display:inline-block; min-width:1.42em; padding:1px 4px; text-align:center; border:1px solid #424957; border-radius:4px; color:var(--ink); font:inherit; }
   .actions { display:flex; gap:7px; }
-  .action { background:#161d29; border:1px solid #464957; border-radius:7px; padding:7px 11px; }
-  .action:hover { background:#242a36; }
+  .action { background:linear-gradient(#212933,#151c25); border:1px solid #4b4d4c; border-radius:7px; padding:7px 11px; }
+  .action:hover { background:#2b333b; }
+  #lantern[aria-pressed="true"], #interact { border-color:#a3764c; color:#ffdaaa; background:linear-gradient(#393021,#25211e); }
   .touch { display:none; padding:8px 10px; align-items:center; justify-content:space-between; gap:9px; background:#111722; }
   .pad { display:grid; grid-template-columns:repeat(3, minmax(38px,1fr)); gap:4px; width:min(155px,52%); }
   .touch button { min-height:42px; touch-action:none; user-select:none; }
@@ -54,7 +55,7 @@
     header { margin-bottom:12px; }
     .hud { padding-inline:10px; }
   }
-  @media(prefers-reduced-motion:reduce) { .scene::after { box-shadow:none; } }
+
 </style>
 </head>
 <body>
@@ -104,6 +105,10 @@ const ui = Object.fromEntries(
 const ctx = ui.view.getContext("2d", { alpha: false });
 const sample = document.createElement("canvas");
 const pixels = sample.getContext("2d", { willReadFrequently: true, alpha: false });
+const scene = document.createElement("canvas");
+const scenery = scene.getContext("2d", { alpha: false });
+const modelLayer = document.createElement("canvas");
+const modelPaint = modelLayer.getContext("2d");
 const figure = document.createElement("canvas");
 const figurePixels = figure.getContext("2d", { willReadFrequently: true });
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -114,19 +119,20 @@ const gate = { x: 0, z: 23.2 };
 const player = { x: 0, z: 2, angle: 0, step: 0, stride: 0, lit: true };
 const camera = { x: 0, y: 3.05, z: 0, sine: 0, cosine: 1 };
 const world = [];
-const stone = [112, 126, 151];
-const paleStone = [149, 160, 182];
-const floor = [75, 89, 110];
-const amber = [255, 177, 67];
+const stone = [132, 150, 167];
+const paleStone = [169, 183, 189];
+const floor = [92, 110, 124];
+const amber = [255, 157, 67];
 const sconces = [-1, 1].flatMap(side => [6.15, 14.15, 22.15].map(z => ({
   x: side * 6.24, y: 1.9, z
 })));
-const ramp = " .,:;+-=x%#@";
+const ramp = " .,:;+=x%#@";
 const sealRange = 1.65;
 const gateRange = 1.85;
 let width, height, columns, rows, cellW, cellH, focal, last = 0, time = 0;
 let finished = false, message = "", messageUntil = 0, viewDirty = true;
 let lanternPosition;
+let skyLayer;
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -156,12 +162,12 @@ function box(target, x, y, z, w, h, d, rgb, shade = 1, glow = 0) {
   polygon(target, [f, c, k, l], rgb, shade, glow);
 }
 
-function arch(target, x, z, radius, spring, thickness, depth, rgb, turn = false, rise = 0) {
-  const place = (u, v, w) => turn ? [x + w, v + rise, z + u] : [x + u, v + rise, z + w];
+function arch(target, x, z, radius, spring, thickness, depth, rgb, turn = false, peak = 0) {
+  const place = (u, v, w) => turn ? [x + w, v, z + u] : [x + u, v, z + w];
   for (let i = 0; i < 16; i++) {
     const a = i * Math.PI / 16 + .013;
     const b = (i + 1) * Math.PI / 16 - .013;
-    const point = (angle, r, w) => place(Math.cos(angle) * r, spring + Math.sin(angle) * r, w);
+    const point = (angle, r, w) => place(Math.cos(angle) * r, spring + Math.sin(angle) * r + peak * (1 - Math.abs(Math.cos(angle))), w);
     const front = [point(a, radius, 0), point(b, radius, 0),
       point(b, radius + thickness, 0), point(a, radius + thickness, 0)];
     const back = [point(a, radius, depth), point(b, radius, depth),
@@ -174,57 +180,117 @@ function arch(target, x, z, radius, spring, thickness, depth, rgb, turn = false,
 }
 
 function buildCourtyard() {
+  const trim = [113, 155, 157];
+  const iron = [76, 73, 72];
   for (let z = -6; z < 26; z++) {
+    polygon(world, [[-8,-.021,z], [8,-.021,z], [8,-.021,z + 1.002], [-8,-.021,z + 1.002]], [29, 44, 57]);
     for (let x = -8; x < 8; x++) {
-      box(world, x + .025, -.1, z + .023, .95, .1, .953,
-        Math.abs(x + .5) < 2 ? [106, 114, 130] : floor, .47 + noise(x, z) * .48);
+      const path = x >= -2 && x < 2;
+      const edge = x === -2 || x === 1;
+      const tile = path ? (edge ? trim : [130, 137, 132]) : floor;
+      const tone = .63 + noise(x, z) * .3;
+      const shift = path ? 0 : (z % 2 ? .075 : 0) * Math.sign(x);
+      const l = Math.max(-8, x + shift) + .018;
+      const r = Math.min(8, x + shift + 1) - .018;
+      const cut = .025 + noise(z, x) * .026;
+      polygon(world, [[l + cut, .005, z + .018], [r, .005, z + .045],
+        [r - cut, .005, z + .982], [l, .005, z + .95]], tile, tone);
+      if (edge) {
+        const mid = x + .5;
+        polygon(world, [[mid, .007, z + .2], [mid + .21, .007, z + .5],
+          [mid, .007, z + .8], [mid - .21, .007, z + .5]], [61, 79, 87], .92);
+      }
     }
   }
   for (const side of [-1, 1]) {
+    const pillar = side * 6.65 - .33;
     for (let z = -2; z < 26; z += 4) {
-      const x = side * 6.65 - .32;
-      box(world, x - .17, 0, z - .37, .98, .22, .98, paleStone);
-      for (let y = .22; y < 2.6; y += .39) {
-        box(world, x, y, z - .23, .64, .367, .72, stone, .7 + noise(y, z) * .32);
+      box(world, pillar - .19, 0, z - .42, 1.04, .17, 1.03, paleStone);
+      box(world, pillar - .10, .17, z - .32, .86, .15, .85, stone);
+      for (let y = .32; y < 2.5; y += .36) {
+        box(world, pillar, y, z - .23, .66, .347, .67, stone, .74 + noise(y, z) * .27);
       }
-      box(world, x - .14, 2.54, z - .38, .92, .18, 1.02, paleStone);
-      arch(world, side * 6.65 - .24, z + 2.1, 1.61, 2.52, .28, .48, paleStone, true);
-      box(world, side * 7.75 - .24, .02, z - .5, .48, .41, 3.95, stone, .48);
+      box(world, pillar - .12, 2.47, z - .34, .9, .13, .89, paleStone);
+      box(world, pillar - .19, 2.6, z - .41, 1.04, .11, 1.03, stone);
+      arch(world, side * 6.65 - .28, z + 2.09, 1.58, 2.63, .27, .56, paleStone, true);
+      arch(world, side * 6.65 - .37, z + 2.09, 1.49, 2.63, .09, .74, trim, true);
+      box(world, side * 7.74 - .24, .03, z - .5, .48, .34, 3.95, stone, .72);
+      box(world, side * 6.65 - .37, 4.57, z - .35, .74, .16, 3.97, paleStone, .9);
+      box(world, side * 6.65 - .44, 4.73, z - .35, .88, .12, 3.97, trim, .77);
     }
-    for (let z = -3; z < 26; z += 1.18) {
-      for (let row = 0; row < 9; row++) {
-        box(world, side * 8.1 - .18, row * .49, z + (row % 2) * .55,
-          .36, .464, 1.15, stone, .51 + noise(z, row) * .37);
+    for (let z = -4; z < 26; z += 1.23) {
+      for (let row = 0; row < 10; row++) {
+        const zz = z + (row % 2) * .62;
+        box(world, side * 8.08 - .15, row * .49, zz,
+          .3, .47, 1.2, stone, .51 + noise(z, row) * .35);
       }
+    }
+    for (let z = -1; z < 26; z += 1.1) {
+      box(world, side * 8.08 - .24, 4.9, z, .48, .35, .62, stone, .83);
     }
   }
-  for (let x = -8; x < 8; x += .8) {
-    for (let row = 0; row < 9; row++) {
+  for (let row = 0; row < 9; row++) {
+    for (let x = -8; x < 8; x += .78) {
       const offset = x + (row % 2) * .35;
-      if (Math.abs(offset + .4) < (row >= 7 ? .86 : 1.65)) continue;
-      box(world, offset, row * .52, 25, .775, .495, .55, stone, .5 + noise(row, x) * .42);
-    }
-    if (Math.round((x + 8) / .8) % 2 === 0) {
-      box(world, x, 4.63, 25, .76, .73, .55, stone, .71);
+      if (Math.abs(offset + .39) < 2.55) continue;
+      box(world, offset, row * .54, 25.65, .758, .515, .38, stone, .6 + noise(row, x) * .38);
     }
   }
-  arch(world, 0, 24.7, 1.32, 2.36, .38, .56, paleStone);
-  for (const x of [-1.66, 1.32]) {
-    box(world, x, .01, 24.7, .34, 2.38, .55, paleStone, .83);
-    box(world, x - .11, .02, 24.55, .56, .24, .7, paleStone, .93);
+  for (let x = -7.8; x < 8; x += 1.25) {
+    if (Math.abs(x) < 2.5) continue;
+    box(world, x, 4.84, 25.6, .73, .5, .5, paleStone, .84);
+  }
+  // The central portal is set forward of the wall, with a recessed pointed arch.
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? -2.74 : 1.76;
+    box(world, x - .10, .01, 24.52, 1.18, .26, 1.5, paleStone);
+    for (let y = .27; y < 4.89; y += .34) {
+      box(world, x, y, 24.7, .98, .325, 1.29, paleStone, .68 + noise(y, side) * .3);
+    }
+    const edge = side * 2.36 - .10;
+    box(world, edge, .26, 24.57, .20, 4.67, .12, trim, .88);
+    box(world, side * 1.59 - .105, .03, 24.62, .21, 2.41, .6, paleStone, 1.0);
+    box(world, side * 1.92 - .13, 2.51, 24.53, .26, .56, .16, amber, .62, .44);
+    const bannerX = side * 3.48, bannerZ = 25.48;
+    const cloth = [50, 105, 108];
+    polygon(world, [[bannerX-.44,4.17,bannerZ],[bannerX+.44,4.17,bannerZ],[bannerX+.44,2.1,bannerZ],
+      [bannerX,1.78,bannerZ],[bannerX-.44,2.1,bannerZ]], cloth, .95);
+    for (const offset of [-.35,.35]) {
+      const x = bannerX + offset;
+      polygon(world, [[x-.025,4.17,bannerZ-.01],[x+.025,4.17,bannerZ-.01],
+        [x+.025,2.13,bannerZ-.01],[x-.025,2.13,bannerZ-.01]], [196,160,105], .86);
+    }
+    for (const [radius, material, z] of [[.3,[199,165,115],bannerZ-.02],[.206,cloth,bannerZ-.03],
+      [.12,[199,165,115],bannerZ-.04]]) {
+      polygon(world, [[bannerX,3.13+radius,z],[bannerX+radius,3.13,z],[bannerX,3.13-radius,z],
+        [bannerX-radius,3.13,z]], material, .94);
+    }
+    box(world, bannerX-.54, 4.16, bannerZ-.045, 1.08, .08, .08, [152,124,92]);
+  }
+  const span = 5.53;
+  for (const [y, h, depth, material] of [[4.93,.18,.9,stone], [5.12,.25,1.15,paleStone], [5.38,.12,1.32,trim]]) {
+    box(world, -span / 2, y, 24.62, span, h, depth, material, .88);
+  }
+  arch(world, 0, 24.76, 1.63, 2.43, .38, .62, paleStone, false, .51);
+  arch(world, 0, 24.60, 1.68, 2.43, .12, .15, trim, false, .51);
+  arch(world, 0, 24.63, 2.03, 2.43, .18, .21, stone, false, .52);
+  for (let i = -6; i <= 6; i++) {
+    const x = i * .35, z = 24.606, y = 5.24;
+    polygon(world, [[x, y + .09, z], [x + .12, y, z], [x, y - .09, z], [x - .12, y, z]], trim, .83, .14);
   }
   for (const seal of seals) {
-    box(world, seal.x - .49, .02, seal.z - .43, .98, .19, .86, stone);
-    box(world, seal.x - .31, .21, seal.z - .28, .62, .65, .56, paleStone);
-    box(world, seal.x - .45, .86, seal.z - .41, .9, .13, .82, paleStone);
+    box(world, seal.x - .49, .02, seal.z - .43, .98, .17, .86, stone);
+    box(world, seal.x - .31, .19, seal.z - .28, .62, .65, .56, stone);
+    box(world, seal.x - .45, .84, seal.z - .41, .9, .10, .82, trim, 1.1);
+    box(world, seal.x - .43, .94, seal.z - .39, .86, .08, .78, paleStone);
   }
   for (const [x, z] of [[-5.1,4.8], [5.4,7], [-5.7,14.5], [5.6,21.6]]) {
-    box(world, x - .42, .02, z - .37, .84, .48, .74, [134, 105, 84]);
-    box(world, x - .47, .48, z - .42, .94, .11, .84, [147, 112, 86]);
+    box(world, x - .42, .02, z - .37, .84, .48, .74, [127, 95, 72]);
+    box(world, x - .47, .48, z - .42, .94, .11, .84, [145, 108, 77]);
   }
   for (const { x, y, z } of sconces) {
-    box(world, x - .11, y - .27, z - .12, .22, .23, .24, [143, 112, 83]);
-    polygon(world, [[x - .14, y, z], [x, y + .33, z], [x + .14, y, z]], amber, .8, .85);
+    box(world, x - .13, y - .30, z - .13, .26, .24, .26, iron);
+    box(world, x - .18, y - .09, z - .18, .36, .09, .36, [125, 99, 77]);
   }
 }
 
@@ -236,28 +302,50 @@ function actorPoint(x, y, z) {
 function buildFigure() {
   const local = [];
   const swing = Math.sin(player.step) * player.stride * .23;
-  const bob = reducedMotion ? 0 : Math.abs(swing) * .16;
-  const coat = [161, 154, 146], edge = [224, 207, 169], fabric = [114, 124, 144];
-  const near = [-.23,.65 + bob,-.21], far = [.23,.65 + bob,-.21];
-  box(local, -.23, .11, -.13 + swing, .17, .65, .24, fabric);
-  box(local, .05, .11, -.13 - swing, .17, .65, .24, fabric);
-  box(local, -.246, .035, -.16 + swing, .2, .13, .34, edge, .84);
-  box(local, .035, .035, -.16 - swing, .2, .13, .34, edge, .84);
-  box(local, -.24, .7 + bob, -.13, .48, .68, .32, coat);
-  polygon(local, [[-.17,1.35 + bob,-.19],[.17,1.35 + bob,-.19],far,near], coat, 1.06);
-  polygon(local, [[-.17,1.35 + bob,-.19],near,[-.34,.61 + bob,-.08],[-.31,1.12 + bob,-.02]], edge, .78);
-  polygon(local, [[.17,1.35 + bob,-.19],[.31,1.12 + bob,-.02],[.34,.61 + bob,-.08],far], edge, .92);
-  box(local, -.12, .92 + bob, -.249, .24, .11, .066, [124, 86, 61], 1);
-  box(local, -.17, 1.34 + bob, -.14, .34, .3, .35, edge, .96);
-  box(local, -.115, 1.64 + bob, -.07, .23, .075, .24, edge, .95);
-  box(local, -.34, .93 + bob, -.055 - swing, .13, .37, .19, fabric, .98);
-  box(local, .22, 1.02 + bob, .03, .14, .29, .2, coat);
-  box(local, .28, .98 + bob, .13, .28, .13, .144, edge);
-  box(local, .51, .86 + bob, .18, .045, .15, .045, edge);
-  box(local, .445, .67 + bob, .12, .18, .2, .18, player.lit ? amber : stone, 1, player.lit ? 1 : 0);
-  box(local, .418, .63 + bob, .099, .234, .055, .22, edge, 1);
-  box(local, .418, .87 + bob, .099, .234, .05, .22, edge, 1);
-  lanternPosition = actorPoint(.55, .79 + bob, .2);
+  const bob = reducedMotion ? 0 : Math.abs(swing) * .19;
+  const sway = reducedMotion ? 0 : swing * .32;
+  const wool = [51, 103, 116], trim = [168, 179, 164], leather = [103, 71, 48];
+  const clothShadow = [58, 78, 92];
+  box(local, -.235, .11, -.09 + swing, .19, .74, .22, clothShadow);
+  box(local, .045, .11, -.09 - swing, .19, .74, .22, clothShadow);
+  box(local, -.25, .03, -.15 + swing, .22, .17, .35, leather);
+  box(local, .03, .03, -.15 - swing, .22, .17, .35, leather);
+  box(local, -.235, .67 + bob, -.13, .47, .78, .32, wool);
+  const hem = [[-.365 + sway,.49 + bob,-.12],[-.18 + sway,.43 + bob,-.25],
+    [.015 + sway,.39 + bob,-.29],[.21 + sway,.43 + bob,-.24],[.345 + sway,.54 + bob,-.11]];
+  const shoulders = [[-.275,1.35 + bob,-.03],[-.17,1.49 + bob,-.11],
+    [0,1.50 + bob,-.17],[.18,1.47 + bob,-.11],[.275,1.34 + bob,-.03]];
+  for (let i = 0; i < 4; i++) {
+    const a = hem[i], b = hem[i + 1], c = shoulders[i + 1], d = shoulders[i];
+    polygon(local, [a, b, c, d], wool, [.64, 1.18, .88, .59][i]);
+    polygon(local, [[a[0],a[1],a[2]-.012], [b[0],b[1],b[2]-.012],
+      [b[0],b[1]+.048,b[2]-.012], [a[0],a[1]+.048,a[2]-.012]], trim, .92);
+  }
+  const cloakZ = -.239;
+  for (const [radius, material, z] of [[.12,trim,cloakZ],[.071,wool,cloakZ-.01]]) {
+    const y = 1.16 + bob;
+    polygon(local, [[0,y+radius,z],[radius,y,z],[0,y-radius,z],[-radius,y,z]], material, 1.06);
+  }
+  const neck = [0,1.43 + bob,-.22], crown = [0,1.86 + bob,-.095];
+  const left = [-.21,1.58 + bob,-.12], right = [.21,1.58 + bob,-.12];
+  const seam = [0,1.67 + bob,-.23];
+  polygon(local, [crown, left, seam], wool, 1.1);
+  polygon(local, [left, neck, seam], wool, .98);
+  polygon(local, [crown, seam, right], wool, .83);
+  polygon(local, [seam, neck, right], clothShadow, 1.06);
+  polygon(local, [crown, right, [.125,1.56 + bob,.121], [-.13,1.55 + bob,.121], left], wool, .83);
+  box(local, -.125, 1.41 + bob, -.24, .25, .069, .31, trim, .85);
+  box(local, -.37, .93 + bob, -.048 - swing, .17, .39, .19, clothShadow);
+  box(local, .25, 1.04 + bob, .02, .18, .32, .19, wool);
+  box(local, .32, .99 + bob, .12, .29, .14, .16, leather);
+  box(local, .53, .84 + bob, .185, .046, .19, .043, trim);
+  box(local, .452, .63 + bob, .112, .21, .23, .21, player.lit ? amber : clothShadow, .9, player.lit ? 1.15 : 0);
+  box(local, .43, .59 + bob, .09, .254, .055, .255, leather);
+  box(local, .43, .86 + bob, .09, .254, .055, .255, trim);
+  for (const [x,z] of [[.449,.113],[.64,.113],[.449,.302],[.64,.302]]) {
+    box(local, x, .64 + bob, z, .023, .22, .024, leather);
+  }
+  lanternPosition = actorPoint(.55, .74 + bob, .2);
   return local.map(face => ({
     ...face, points: face.points.map(p => actorPoint(...p)), center: actorPoint(...face.center)
   }));
@@ -300,23 +388,25 @@ function drawFaces(target, faces, scaleX, scaleY, isFigure = false) {
     visible.push({ face, points, depth: toCamera([x, y, z])[2] });
   }
   visible.sort((a, b) => b.depth - a.depth);
+  const flicker = reducedMotion ? 1 : .94 + .035 * Math.sin(time * 8) + .025 * Math.sin(time * 13);
   for (const { face, points, depth } of visible) {
     const [x, y, z] = face.center;
     const dx = x - lanternPosition[0], dy = y - lanternPosition[1], dz = z - lanternPosition[2];
-    const flicker = reducedMotion ? 1 : .93 + .04 * Math.sin(time * 8) + .03 * Math.sin(time * 13);
     const light = player.lit ? flicker / (1 + .21 * (dx * dx + dy * dy + dz * dz)) : 0;
-    const fog = isFigure ? 1 : Math.max(.51, 1 - depth * .014);
-    const base = (isFigure ? .79 : .68) * face.shade * fog;
-    const warmth = isFigure ? .42 : .75;
+    const fog = isFigure ? 0 : Math.min(.36, depth * .009);
+    const base = (isFigure ? .91 : .53) * face.shade;
+    const warmth = isFigure ? .20 : .59;
     let fire = 0;
     if (!isFigure && Math.abs(x) > 4.5) {
       const zOffset = z - (6.15 + 8 * Math.max(0, Math.min(2, Math.round((z - 6.15) / 8))));
       const xOffset = Math.abs(x) - 6.24;
       fire = flicker * .31 / (1 + .8 * (xOffset ** 2 + (y - 1.9) ** 2 + zOffset ** 2));
     }
-    const portal = Math.abs(x) < 2.8 && z >= 24.5 ? .23 : 0;
+    const portal = z >= 23.6 ? .31 * Math.max(0, 1 - Math.abs(x) / 4.7) : 0;
     const rgb = face.rgb.map((value, i) =>
-      Math.round(Math.min(255, value * (base + face.glow + portal) + (light * warmth + fire) * amber[i])));
+      Math.round(Math.min(255,
+        (value * (base + face.glow + portal) + (light * warmth + fire) * amber[i]) * (1 - fog)
+        + [45, 64, 85][i] * fog)));
     target.fillStyle = color(rgb);
     target.beginPath();
     target.moveTo(points[0][0] * scaleX, points[0][1] * scaleY);
@@ -327,44 +417,78 @@ function drawFaces(target, faces, scaleX, scaleY, isFigure = false) {
 }
 
 function drawSky() {
-  const backdrop = pixels.createLinearGradient(0, 0, 0, rows);
-  backdrop.addColorStop(0, "#0b1221");
-  backdrop.addColorStop(.6, "#17233a");
-  backdrop.addColorStop(1, "#090d15");
-  pixels.fillStyle = backdrop;
-  pixels.fillRect(0, 0, columns, rows);
-  for (let i = 0; i < 75; i++) {
-    const x = Math.floor(noise(i, 9) * columns);
-    const y = Math.floor(noise(i, 10) * rows * .48);
-    pixels.fillStyle = i % 6 === 0 ? "#808da8" : "#424f6a";
-    pixels.fillRect(x, y, 1, 1);
+  const w = scene.width, h = scene.height;
+  const backdrop = scenery.createLinearGradient(0, 0, 0, h);
+  backdrop.addColorStop(0, "#0c1321");
+  backdrop.addColorStop(.32, "#293e56");
+  backdrop.addColorStop(.65, "#6b7888");
+  backdrop.addColorStop(1, "#19232d");
+  scenery.fillStyle = backdrop;
+  scenery.fillRect(0, 0, w, h);
+  const mx = w * .62, my = h * .174, r = Math.min(w, h) * .047;
+  const glow = scenery.createRadialGradient(mx, my, 0, mx, my, r * 7.2);
+  glow.addColorStop(0, "#a9d4f29a");
+  glow.addColorStop(.23, "#739dc52c");
+  glow.addColorStop(1, "#739dc500");
+  scenery.fillStyle = glow;
+  scenery.fillRect(0, 0, w, h);
+  for (let i = 0; i < 145; i++) {
+    const x = noise(i, 9) * w, y = noise(i, 10) * h * .46;
+    const strength = noise(i, 17);
+    scenery.fillStyle = "rgba(185,216,239," + (.18 + strength * .64) + ")";
+    scenery.fillRect(x, y, strength > .94 ? 1.5 : .85, strength > .94 ? 1.5 : .85);
   }
-  const moon = project(toCamera([4.5, 11.3, 37]));
-  pixels.fillStyle = "#b9c8e6";
-  pixels.beginPath();
-  pixels.ellipse(moon[0] / cellW, moon[1] / cellH, 2.4, 2.4 * cellW / cellH, 0, 0, Math.PI * 2);
-  pixels.fill();
-  pixels.fillStyle = "#1c2b46";
-  pixels.beginPath();
-  pixels.moveTo(0, rows * .58);
-  for (let x = 0; x <= columns + 6; x += 6) {
-    pixels.lineTo(x, rows * (.34 + noise(x, 71) * .13));
+  scenery.save();
+  scenery.beginPath();
+  scenery.arc(mx, my, r, 0, Math.PI * 2);
+  scenery.clip();
+  const moon = scenery.createLinearGradient(mx - r, my - r, mx + r, my + r);
+  moon.addColorStop(0, "#f4eddb");
+  moon.addColorStop(1, "#96b3c8");
+  scenery.fillStyle = moon;
+  scenery.fillRect(mx - r, my - r, r * 2, r * 2);
+  for (let i = 0; i < 38; i++) {
+    const x = mx + (noise(i, 32) * 2 - 1) * r;
+    const y = my + (noise(i, 44) * 2 - 1) * r;
+    scenery.fillStyle = "rgba(73,109,138,.15)";
+    scenery.beginPath();
+    scenery.arc(x, y, r * (.04 + noise(i, 50) * .17), 0, Math.PI * 2);
+    scenery.fill();
   }
-  pixels.lineTo(columns, rows * .62);
-  pixels.closePath();
-  pixels.fill();
+  scenery.restore();
+  for (let layer = 0; layer < 3; layer++) {
+    scenery.fillStyle = ["#43586e", "#31485e", "#22354a"][layer];
+    scenery.beginPath();
+    scenery.moveTo(0, h);
+    for (let i = 0; i <= 34; i++) {
+      const contour = Math.sin(i * .31 + layer) * .046 + noise(i, 19 + layer) * .052;
+      scenery.lineTo(i / 34 * w, h * (.34 + layer * .049 + contour));
+    }
+    scenery.lineTo(w, h);
+    scenery.fill();
+  }
+  skyLayer = document.createElement("canvas");
+  skyLayer.width = w;
+  skyLayer.height = h;
+  skyLayer.getContext("2d").drawImage(scene, 0, 0);
 }
 
 function dynamicFaces() {
   const faces = [];
   const lift = finished ? Math.min(3.6, (time - finishedAt) * 2.2) : 0;
-  for (let i = 0; i < 10; i++) {
-    const x = -1.23 + i * .246;
-    const top = 2.36 + Math.sqrt(Math.max(0, 1.32 ** 2 - (x + .123) ** 2));
-    box(faces, x + .012, .04 + lift, 24.92, .222, top - .04, .13, [133, 97, 73], .71 + noise(i, 17) * .27);
+  const doorWidth = 3.38, boardWidth = doorWidth / 12;
+  for (let i = 0; i < 12; i++) {
+    const x = -doorWidth / 2 + i * boardWidth;
+    const u = Math.abs(x + boardWidth / 2) / (doorWidth / 2);
+    const top = 2.45 + Math.sqrt(1 - u * u) * 1.76 + (1 - u) * .51;
+    box(faces, x + .009, .04 + lift, 25.46, boardWidth - .018, top - .04, .13,
+      [116, 82, 58], .69 + noise(i, 17) * .3);
   }
   for (const y of [.52, 1.77]) {
-    box(faces, -1.23, y + lift, 24.86, 2.46, .115, .09, [155, 134, 106], .84);
+    box(faces, -doorWidth / 2, y + lift, 25.39, doorWidth, .115, .09, [155, 134, 106], .84);
+    for (const x of [-1.35,-.88,-.43,.43,.88,1.35]) {
+      box(faces, x-.025, y + lift + .029, 25.361, .05, .05, .035, paleStone, 1.05);
+    }
   }
   for (const [i, seal] of seals.entries()) {
     if (seal.taken) continue;
@@ -383,28 +507,76 @@ function dynamicFaces() {
 
 function drawGlyphs(data, cols, rowCount, scale, isFigure) {
   const w = cellW / scale, h = cellH / scale;
+  const glyphs = isFigure ? " .:i+*x#@" : ramp;
   ctx.font = (h * .98).toFixed(2) + "px ui-monospace, SFMono-Regular, Consolas, monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const glyphs = isFigure ? ".:+*#@%&" : ramp;
+  ctx.globalAlpha = isFigure ? .65 : .76;
+  const quantize = v => Math.min(255, Math.floor(v / 12) * 12);
   for (let y = 0; y < rowCount; y++) {
     for (let x = 0; x < cols; x++) {
       const i = (y * cols + x) * 4;
       const r = data[i], g = data[i + 1], b = data[i + 2];
-      if (data[i + 3] < 70) continue;
+      if (data[i + 3] < 90) continue;
       const light = .25 * r + .57 * g + .18 * b;
-      if (!isFigure && light < 15) continue;
+      if (light < 25) continue;
       const n = noise(x, y);
-      const value = isFigure ? (light - 14) / 18 : (light - 13) / 13;
-      const index = Math.max(isFigure ? 0 : 1, Math.min(glyphs.length - 1, Math.floor(value + n)));
-      const glyph = isFigure && index >= 5 && n < .48 ?
-        glyphs[Math.max(4, index - 1 - Math.floor(n * 4))] :
-        !isFigure && index >= 4 && index <= 7 && n < .2 ? (n < .1 ? "<" : ">") : glyphs[index];
-      const boost = isFigure ? 1.18 : 1.34;
-      const quantize = v => Math.min(255, Math.floor((v * boost + 9) / 7) * 7);
-      ctx.fillStyle = color([quantize(r), quantize(g), quantize(b)]);
+      const sky = !isFigure && y / rowCount < .38 && b > r * 1.45 && light < 122;
+      if (sky && n < .79) continue;
+      const index = Math.max(1, Math.min(glyphs.length - 1, Math.floor((light - 24) / 18 + n)));
+      const glyph = !isFigure && index >= 4 && n < .17 ? (n < .08 ? "<" : ">") : glyphs[index];
+      ctx.fillStyle = color([quantize(r * 1.55 + 23), quantize(g * 1.5 + 22), quantize(b * 1.42 + 23)]);
       ctx.fillText(glyph, (x + .5) * w, (y + .5) * h);
     }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function warmGlow(position, radius, strength) {
+  const point = toCamera(position);
+  if (point[2] < .6) return;
+  const [x, y] = project(point);
+  const size = Math.min(height * .34, focal * radius / point[2]);
+  if (x + size < 0 || x - size > width || y + size < 0 || y - size > height) return;
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, size);
+  glow.addColorStop(0, "rgba(255,217,134," + strength + ")");
+  glow.addColorStop(.18, "rgba(255,158,73," + strength * .73 + ")");
+  glow.addColorStop(.43, "rgba(236,100,40," + strength * .24 + ")");
+  glow.addColorStop(1, "rgba(236,100,40,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - size, y - size, size * 2, size * 2);
+}
+
+function drawFirelight() {
+  const flicker = reducedMotion ? 1 : .93 + Math.sin(time * 9) * .07;
+  for (const {x, y, z} of sconces) {
+    const local = toCamera([x, y + .1, z]);
+    if (local[2] < 1.1) continue;
+    const [px, py] = project(local);
+    const size = focal / local[2];
+    if (px < -40 || px > width + 40 || py < -40 || py > height + 40) continue;
+    warmGlow([x, y + .11, z], 1.15, .77 * flicker);
+    ctx.fillStyle = "#e78030";
+    ctx.beginPath();
+    ctx.moveTo(px - size * .10, py + size * .1);
+    ctx.quadraticCurveTo(px - size * .13, py - size * .04, px + size * .025, py - size * .26 * flicker);
+    ctx.quadraticCurveTo(px + size * .155, py + size * .05, px + size * .076, py + size * .11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#fff6bf";
+    ctx.beginPath();
+    ctx.ellipse(px, py + size * .015, Math.max(.6, size * .046), Math.max(1, size * .092), .15, 0, Math.PI * 2);
+    ctx.fill();
+    if (reducedMotion) continue;
+    for (let i = 0; i < 5; i++) {
+      const phase = (time * .43 + noise(i, z)) % 1;
+      const dx = Math.sin(phase * 5 + i) * size * phase * .28;
+      ctx.fillStyle = "rgba(255,193,102," + ((1 - phase) * .71) + ")";
+      ctx.fillRect(px + dx, py - size * (.15 + phase * .92), 1.3, 1.5);
+    }
+  }
+  for (const seal of seals) {
+    if (!seal.taken) warmGlow([seal.x, 1.32, seal.z], .8, .32);
   }
 }
 
@@ -429,22 +601,33 @@ function drawBeacons() {
 
 function render() {
   const model = buildFigure();
-  drawSky();
-  drawFaces(pixels, world.concat(dynamicFaces()), 1 / cellW, 1 / cellH);
-  ctx.fillStyle = "#080d16";
-  ctx.fillRect(0, 0, width, height);
+  scenery.drawImage(skyLayer, 0, 0);
+  const scaleX = scene.width / width, scaleY = scene.height / height;
+  drawFaces(scenery, world.concat(dynamicFaces()), scaleX, scaleY);
+  ctx.drawImage(scene, 0, 0, width, height);
+  // Sample the lit scene for the ASCII layer while retaining the stone edges.
+  pixels.drawImage(scene, 0, 0, columns, rows);
   drawGlyphs(pixels.getImageData(0, 0, columns, rows).data, columns, rows, 1, false);
+  drawFirelight();
+  const feet = project(toCamera([player.x, .02, player.z]));
+  const shadowWidth = Math.max(12, focal * .44 / (player.z - camera.z));
+  ctx.save();
+  ctx.translate(feet[0], feet[1]);
+  ctx.scale(1, .25);
+  const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, shadowWidth);
+  shadow.addColorStop(0, "#060910c7");
+  shadow.addColorStop(1, "#06091000");
+  ctx.fillStyle = shadow;
+  ctx.fillRect(-shadowWidth, -shadowWidth, shadowWidth * 2, shadowWidth * 2);
+  ctx.restore();
+  modelPaint.clearRect(0, 0, modelLayer.width, modelLayer.height);
+  drawFaces(modelPaint, model, scaleX, scaleY, true);
+  ctx.drawImage(modelLayer, 0, 0, width, height);
   figurePixels.clearRect(0, 0, columns * 2, rows * 2);
-  drawFaces(figurePixels, model, 2 / cellW, 2 / cellH, true);
+  figurePixels.drawImage(modelLayer, 0, 0, columns * 2, rows * 2);
   const detail = figurePixels.getImageData(0, 0, columns * 2, rows * 2).data;
-  ctx.fillStyle = "#101722";
-  const w = cellW / 2, h = cellH / 2;
-  for (let y = 0; y < rows * 2; y++) {
-    for (let x = 0; x < columns * 2; x++) {
-      if (detail[(y * columns * 2 + x) * 4 + 3] > 110) ctx.fillRect(x * w, y * h, w + .3, h + .3);
-    }
-  }
   drawGlyphs(detail, columns * 2, rows * 2, 2, true);
+  if (player.lit) warmGlow(lanternPosition, .82, .45);
   drawBeacons();
 }
 
@@ -456,16 +639,19 @@ function resize() {
   ui.view.width = Math.round(width * dpr);
   ui.view.height = Math.round(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const glyphHeight = width > 760 ? 14 : 11;
+  const glyphHeight = width > 760 ? 13 : 11;
   rows = Math.max(20, Math.round(height / glyphHeight));
   columns = Math.max(28, Math.round(width / (glyphHeight * .62)));
   cellW = width / columns;
   cellH = height / rows;
-  focal = Math.min(width * .84, height * .93);
+  focal = Math.min(width * .88, height * 1.01);
   sample.width = columns;
   sample.height = rows;
+  scene.width = modelLayer.width = Math.max(1, Math.round(width * .82));
+  scene.height = modelLayer.height = Math.max(1, Math.round(height * .82));
   figure.width = columns * 2;
   figure.height = rows * 2;
+  drawSky();
   viewDirty = true;
 }
 
@@ -582,7 +768,7 @@ function update(dt) {
   const mobile = width < 550;
   const follow = mobile ? .84 : .6;
   camera.x += (player.x * follow - camera.x) * Math.min(1, dt * 10);
-  camera.z = player.z - (mobile ? 4.45 : 5.5);
+  camera.z = player.z - (mobile ? 4.3 : 5.25);
   const pitch = .18;
   camera.sine = Math.sin(pitch);
   camera.cosine = Math.cos(pitch);
