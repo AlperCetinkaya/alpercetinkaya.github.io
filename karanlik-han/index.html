@@ -133,6 +133,8 @@ let width, height, columns, rows, cellW, cellH, focal, last = 0, time = 0;
 let finished = false, message = "", messageUntil = 0, viewDirty = true;
 let lanternPosition;
 let skyLayer;
+let glyphNoise;
+const glyphColors = new Map();
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -147,19 +149,19 @@ function noise(x, y) {
   return n - Math.floor(n);
 }
 
-function polygon(target, points, rgb, shade = 1, glow = 0) {
+function polygon(target, points, rgb, shade = 1, glow = 0, interiorNormal) {
   const center = points.reduce((sum, p) => sum.map((v, i) => v + p[i] / points.length), [0, 0, 0]);
-  target.push({ points, center, rgb, shade, glow });
+  target.push({ points, center, rgb, shade, glow, interiorNormal });
 }
 
 function box(target, x, y, z, w, h, d, rgb, shade = 1, glow = 0) {
   const a = [x, y, z], b = [x + w, y, z], c = [x + w, y + h, z], f = [x, y + h, z];
   const g = [x, y, z + d], j = [x + w, y, z + d], k = [x + w, y + h, z + d], l = [x, y + h, z + d];
-  polygon(target, [a, b, c, f], rgb, shade * .84, glow);
-  polygon(target, [g, l, k, j], rgb, shade * .64, glow);
-  polygon(target, [a, f, l, g], rgb, shade * .74, glow);
-  polygon(target, [b, j, k, c], rgb, shade * .91, glow);
-  polygon(target, [f, c, k, l], rgb, shade, glow);
+  polygon(target, [a, b, c, f], rgb, shade * .84, glow, [0, 0, 1]);
+  polygon(target, [g, l, k, j], rgb, shade * .64, glow, [0, 0, -1]);
+  polygon(target, [a, f, l, g], rgb, shade * .74, glow, [1, 0, 0]);
+  polygon(target, [b, j, k, c], rgb, shade * .91, glow, [-1, 0, 0]);
+  polygon(target, [f, c, k, l], rgb, shade, glow, [0, -1, 0]);
 }
 
 function arch(target, x, z, radius, spring, thickness, depth, rgb, turn = false, peak = 0) {
@@ -347,7 +349,8 @@ function buildFigure() {
   }
   lanternPosition = actorPoint(.55, .74 + bob, .2);
   return local.map(face => ({
-    ...face, points: face.points.map(p => actorPoint(...p)), center: actorPoint(...face.center)
+    ...face, points: face.points.map(p => actorPoint(...p)), center: actorPoint(...face.center),
+    interiorNormal: undefined
   }));
 }
 
@@ -381,7 +384,10 @@ function drawFaces(target, faces, scaleX, scaleY, isFigure = false) {
   for (const face of faces) {
     const [x, y, z] = face.center;
     if (z < camera.z - 2 || z > camera.z + 44) continue;
-    const points = clipNear(face.points.map(toCamera)).map(project);
+    const normal = face.interiorNormal;
+    if (normal && (camera.x - x) * normal[0] + (camera.y - y) * normal[1] + (camera.z - z) * normal[2] > 0) continue;
+    const cameraPoints = face.points.map(toCamera);
+    const points = (cameraPoints.every(point => point[2] >= .45) ? cameraPoints : clipNear(cameraPoints)).map(project);
     if (points.length < 3) continue;
     if (points.every(p => p[0] < 0) || points.every(p => p[0] > width) ||
         points.every(p => p[1] < 0) || points.every(p => p[1] > height)) continue;
@@ -512,7 +518,9 @@ function drawGlyphs(data, cols, rowCount, scale, isFigure) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.globalAlpha = isFigure ? .65 : .76;
-  const quantize = v => Math.min(255, Math.floor(v / 12) * 12);
+  const quantize = v => Math.min(15, Math.floor(v / 17));
+  const textureNoise = isFigure ? glyphNoise.figure : glyphNoise.scene;
+  let lastColor = -1;
   for (let y = 0; y < rowCount; y++) {
     for (let x = 0; x < cols; x++) {
       const i = (y * cols + x) * 4;
@@ -520,12 +528,18 @@ function drawGlyphs(data, cols, rowCount, scale, isFigure) {
       if (data[i + 3] < 90) continue;
       const light = .25 * r + .57 * g + .18 * b;
       if (light < 25) continue;
-      const n = noise(x, y);
+      const n = textureNoise[y * cols + x];
       const sky = !isFigure && y / rowCount < .38 && b > r * 1.45 && light < 122;
       if (sky && n < .79) continue;
       const index = Math.max(1, Math.min(glyphs.length - 1, Math.floor((light - 24) / 18 + n)));
       const glyph = !isFigure && index >= 4 && n < .17 ? (n < .08 ? "<" : ">") : glyphs[index];
-      ctx.fillStyle = color([quantize(r * 1.55 + 23), quantize(g * 1.5 + 22), quantize(b * 1.42 + 23)]);
+      const red = quantize(r * 1.55 + 23), green = quantize(g * 1.5 + 22), blue = quantize(b * 1.42 + 23);
+      const key = red * 256 + green * 16 + blue;
+      if (key !== lastColor) {
+        if (!glyphColors.has(key)) glyphColors.set(key, color([red * 17, green * 17, blue * 17]));
+        ctx.fillStyle = glyphColors.get(key);
+        lastColor = key;
+      }
       ctx.fillText(glyph, (x + .5) * w, (y + .5) * h);
     }
   }
@@ -651,6 +665,11 @@ function resize() {
   scene.height = modelLayer.height = Math.max(1, Math.round(height * .82));
   figure.width = columns * 2;
   figure.height = rows * 2;
+  glyphNoise = {
+    scene: Float32Array.from({ length: columns * rows }, (_, i) => noise(i % columns, Math.floor(i / columns))),
+    figure: Float32Array.from({ length: figure.width * figure.height },
+      (_, i) => noise(i % figure.width, Math.floor(i / figure.width)))
+  };
   drawSky();
   viewDirty = true;
 }
