@@ -7,22 +7,25 @@
 <meta name="description" content="Bir Anadolu kervansarayında geçen, ASCII görünümlü kısa bir 3B keşif oyunu.">
 <title>Karanlık Han</title>
 <style>
-  :root { color-scheme: dark; --ink:#f6ede0; --dim:#b5bcc4; --gold:#ffd39a; --edge:#4b443e; }
+  :root { color-scheme: dark; --ink:#f6ede0; --dim:#b5bcc4; --gold:#ffd39a; --edge:#44545c; --mono:ui-monospace,SFMono-Regular,Consolas,monospace; }
   * { box-sizing:border-box; }
-  body { margin:0; min-width:280px; min-height:100svh; background:radial-gradient(ellipse at 52% -30%,#283843 0%,#111925 39%,#090c11 73%); color:var(--ink); font-family:system-ui,sans-serif; }
+  body { margin:0; min-width:280px; min-height:100svh; background:radial-gradient(ellipse at 52% -30%,#203139 0%,#121b24 39%,#080d13 73%); color:var(--ink); font-family:var(--mono); }
   button, a { -webkit-tap-highlight-color:transparent; }
   button { color:inherit; font:inherit; cursor:pointer; }
   button:focus-visible, a:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
   main { width:min(1320px,100%); margin:auto; padding:clamp(16px,3.6vw,48px); }
   header, .hud, footer { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   header { margin-bottom:22px; }
-  h1 { font:normal clamp(32px,5.5vw,69px)/.93 Georgia,serif; letter-spacing:-.055em; text-shadow:0 2px 32px #e0ad6540; margin:0; }
+  h1 { font:600 clamp(24px,4.6vw,55px)/1 var(--mono); letter-spacing:-.075em; text-shadow:0 2px 32px #e0ad6540; margin:0; }
+  h1 span { color:var(--gold); font-weight:400; }
   header a { color:var(--dim); font-size:.8rem; text-decoration:none; white-space:nowrap; }
   header a:hover { color:var(--ink); }
-  .frame { background:#101721; border:1px solid var(--edge); overflow:hidden; border-radius:9px; box-shadow:0 24px 65px #0009, 0 0 38px #90b7c30d; }
-  .hud { min-height:53px; padding:10px 16px; background:linear-gradient(90deg,#181a1e,#121c27); border-bottom:1px solid #ab885a45; font-size:.85rem; }
+  .frame { background:#101721; border:1px solid var(--edge); overflow:hidden; box-shadow:0 24px 65px #0009; }
+  .hud { min-height:53px; padding:10px 16px; background:#111a22; border-bottom:1px dashed #ab885a66; font-size:.85rem; }
   .objective { margin:0; }
-  .count { font:600 .78rem ui-monospace,monospace; color:var(--gold); white-space:nowrap; padding:5px 9px; border:1px solid #a775475c; border-radius:5px; background:#31291f64; }
+  .hud-prompt { color:#7abfbe; margin-right:.45em; }
+  .count { font-weight:600; font-size:.78rem; color:var(--gold); white-space:nowrap; }
+  .seal-meter { letter-spacing:.08em; margin-left:.6em; font-weight:400; }
   .scene { height:clamp(350px,65svh,740px); position:relative; background:#080c13; isolation:isolate; }
   canvas { display:block; width:100%; height:100%; }
   .scene::after { content:""; pointer-events:none; position:absolute; inset:0; background:linear-gradient(180deg,#060a141f,transparent 22%,transparent 85%,#04081057); box-shadow:inset 0 0 74px #03070d81; }
@@ -31,15 +34,15 @@
   .end { position:absolute; z-index:2; inset:0; display:grid; place-items:center; padding:14px; background:#080c14bc; }
   .end[hidden] { display:none; }
   .end article { text-align:center; border:1px solid #795c35; background:#131925; border-radius:12px; width:min(380px,100%); padding:25px; }
-  .end h2 { margin:0 0 10px; font:normal 2rem Georgia,serif; }
+  .end h2 { margin:0 0 10px; font:600 1.55rem var(--mono); }
   .end p { margin:0 0 16px; color:var(--dim); }
   footer { padding:12px 1px 0; color:var(--dim); font-size:.8rem; flex-wrap:wrap; }
   .controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; }
   kbd { display:inline-block; min-width:1.42em; padding:1px 4px; text-align:center; border:1px solid #424957; border-radius:4px; color:var(--ink); font:inherit; }
   .actions { display:flex; gap:7px; }
-  .action { background:linear-gradient(#212933,#151c25); border:1px solid #4b4d4c; border-radius:7px; padding:7px 11px; }
+  .action { background:#151f28; border:1px solid #44525a; border-radius:2px; padding:7px 11px; }
   .action:hover { background:#2b333b; }
-  #lantern[aria-pressed="true"], #interact { border-color:#a3764c; color:#ffdaaa; background:linear-gradient(#393021,#25211e); }
+  #lantern[aria-pressed="true"], #interact { border-color:#a3764c; color:#ffdaaa; background:#272017; }
   .touch { display:none; padding:8px 10px; align-items:center; justify-content:space-between; gap:9px; background:#111722; }
   .pad { display:grid; grid-template-columns:repeat(3, minmax(38px,1fr)); gap:4px; width:min(155px,52%); }
   .touch button { min-height:42px; touch-action:none; user-select:none; }
@@ -55,16 +58,20 @@
     header { margin-bottom:12px; }
     .hud { padding-inline:10px; }
   }
+  @media(max-width:440px) {
+    .seal-meter { display:none; }
+    .hud { font-size:.75rem; }
+  }
 
 </style>
 </head>
 <body>
 <main>
-  <header><h1>Karanlık Han</h1><a href="/">← Ana site</a></header>
+  <header><h1><span aria-hidden="true">[</span>Karanlık Han<span aria-hidden="true">]</span></h1><a href="/"><span aria-hidden="true">&lt; </span>Ana site</a></header>
   <section class="frame" aria-label="Oyun">
     <div class="hud">
-      <p class="objective" id="objective" aria-live="polite">Avludaki iki mührü bul.</p>
-      <span class="count" id="count">Mühür 0 / 2</span>
+      <p class="objective"><span class="hud-prompt" aria-hidden="true">&gt;</span><span id="objective" aria-live="polite">Avludaki iki mührü bul.</span></p>
+      <div class="count"><span id="count">Mühür 0 / 2</span><span class="seal-meter" id="seal-meter" aria-hidden="true">[..]</span></div>
     </div>
     <div class="scene">
       <canvas id="view" aria-label="Fenerli yolcunun arkasından görülen kervansaray avlusu"></canvas>
@@ -75,10 +82,10 @@
     </div>
     <div class="touch" aria-label="Dokunmatik kontroller">
       <div class="pad">
-        <button class="action" type="button" data-move="ArrowUp" aria-label="İleri">↑</button>
-        <button class="action" type="button" data-move="ArrowLeft" aria-label="Sol">←</button>
-        <button class="action" type="button" data-move="ArrowDown" aria-label="Geri">↓</button>
-        <button class="action" type="button" data-move="ArrowRight" aria-label="Sağ">→</button>
+        <button class="action" type="button" data-move="ArrowUp" aria-label="İleri">^</button>
+        <button class="action" type="button" data-move="ArrowLeft" aria-label="Sol">&lt;</button>
+        <button class="action" type="button" data-move="ArrowDown" aria-label="Geri">v</button>
+        <button class="action" type="button" data-move="ArrowRight" aria-label="Sağ">&gt;</button>
       </div>
       <button class="action" id="interact" type="button">Etkileşim</button>
     </div>
@@ -99,7 +106,7 @@
 "use strict";
 
 const ui = Object.fromEntries(
-  ["view", "objective", "count", "notice", "end", "lantern", "restart", "interact", "replay"]
+  ["view", "objective", "count", "seal-meter", "notice", "end", "lantern", "restart", "interact", "replay"]
     .map(id => [id, document.getElementById(id)])
 );
 const ctx = ui.view.getContext("2d", { alpha: false });
@@ -126,7 +133,8 @@ const amber = [255, 157, 67];
 const sconces = [-1, 1].flatMap(side => [6.15, 14.15, 22.15].map(z => ({
   x: side * 6.24, y: 1.9, z
 })));
-const ramp = " .,:;+=x%#@";
+const stoneGlyphs = [".'", ",.:", ":;-", "-=+~", "++<>", "xX*+", "o0%X", "#%8", "@#W"];
+const clothGlyphs = [".'", ".,:", ":;i", "i|+:", "i+x/", "xX*+", "X%ox", "%#&", "@#W"];
 const sealRange = 1.65;
 const gateRange = 1.85;
 let width, height, columns, rows, cellW, cellH, focal, last = 0, time = 0;
@@ -513,11 +521,10 @@ function dynamicFaces() {
 
 function drawGlyphs(data, cols, rowCount, scale, isFigure) {
   const w = cellW / scale, h = cellH / scale;
-  const glyphs = isFigure ? " .:i+*x#@" : ramp;
-  ctx.font = (h * .98).toFixed(2) + "px ui-monospace, SFMono-Regular, Consolas, monospace";
+  const glyphs = isFigure ? clothGlyphs : stoneGlyphs;
+  ctx.font = (isFigure ? "700 " : "600 ") + (h * 1.02).toFixed(2) + "px monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.globalAlpha = isFigure ? .65 : .76;
   const quantize = v => Math.min(15, Math.floor(v / 17));
   const textureNoise = isFigure ? glyphNoise.figure : glyphNoise.scene;
   let lastColor = -1;
@@ -529,11 +536,14 @@ function drawGlyphs(data, cols, rowCount, scale, isFigure) {
       const light = .25 * r + .57 * g + .18 * b;
       if (light < 25) continue;
       const n = textureNoise[y * cols + x];
-      const sky = !isFigure && y / rowCount < .38 && b > r * 1.45 && light < 122;
-      if (sky && n < .79) continue;
-      const index = Math.max(1, Math.min(glyphs.length - 1, Math.floor((light - 24) / 18 + n)));
-      const glyph = !isFigure && index >= 4 && n < .17 ? (n < .08 ? "<" : ">") : glyphs[index];
-      const red = quantize(r * 1.55 + 23), green = quantize(g * 1.5 + 22), blue = quantize(b * 1.42 + 23);
+      const sky = !isFigure && y / rowCount < .41 && b > r * 1.43 && light < 119;
+      if (sky && n < .86) continue;
+      const index = Math.max(0, Math.min(glyphs.length - 1,
+        Math.floor((light - (sky ? 36 : 21)) / (isFigure ? 18 : 16) + n)));
+      const choices = glyphs[index];
+      const glyph = choices[Math.floor(n * choices.length)];
+      const value = sky ? 1.25 : isFigure ? 2.05 : 1.72;
+      const red = quantize(r * value + 21), green = quantize(g * value + 24), blue = quantize(b * value + 28);
       const key = red * 256 + green * 16 + blue;
       if (key !== lastColor) {
         if (!glyphColors.has(key)) glyphColors.set(key, color([red * 17, green * 17, blue * 17]));
@@ -543,7 +553,6 @@ function drawGlyphs(data, cols, rowCount, scale, isFigure) {
       ctx.fillText(glyph, (x + .5) * w, (y + .5) * h);
     }
   }
-  ctx.globalAlpha = 1;
 }
 
 function warmGlow(position, radius, strength) {
@@ -569,28 +578,23 @@ function drawFirelight() {
     const [px, py] = project(local);
     const size = focal / local[2];
     if (px < -40 || px > width + 40 || py < -40 || py > height + 40) continue;
-    warmGlow([x, y + .11, z], 1.15, .77 * flicker);
-    ctx.fillStyle = "#e78030";
-    ctx.beginPath();
-    ctx.moveTo(px - size * .10, py + size * .1);
-    ctx.quadraticCurveTo(px - size * .13, py - size * .04, px + size * .025, py - size * .26 * flicker);
-    ctx.quadraticCurveTo(px + size * .155, py + size * .05, px + size * .076, py + size * .11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#fff6bf";
-    ctx.beginPath();
-    ctx.ellipse(px, py + size * .015, Math.max(.6, size * .046), Math.max(1, size * .092), .15, 0, Math.PI * 2);
-    ctx.fill();
+    warmGlow([x, y + .11, z], 1.04, .36 * flicker);
+    const fontSize = Math.max(7, Math.min(25, size * .27));
+    ctx.font = "700 " + fontSize + "px monospace";
+    ctx.fillStyle = "#ffac55";
+    ctx.fillText("^", px, py - fontSize * .53);
+    ctx.fillStyle = "#fff0b5";
+    ctx.fillText("(*)", px, py + fontSize * .12);
     if (reducedMotion) continue;
     for (let i = 0; i < 5; i++) {
       const phase = (time * .43 + noise(i, z)) % 1;
       const dx = Math.sin(phase * 5 + i) * size * phase * .28;
       ctx.fillStyle = "rgba(255,193,102," + ((1 - phase) * .71) + ")";
-      ctx.fillRect(px + dx, py - size * (.15 + phase * .92), 1.3, 1.5);
+      ctx.fillText(".", px + dx, py - size * (.15 + phase * .92));
     }
   }
   for (const seal of seals) {
-    if (!seal.taken) warmGlow([seal.x, 1.32, seal.z], .8, .32);
+    if (!seal.taken) warmGlow([seal.x, 1.32, seal.z], .73, .18);
   }
 }
 
@@ -600,16 +604,10 @@ function drawBeacons() {
     const point = toCamera([seal.x, 2.1 + (reducedMotion ? 0 : Math.sin(time * 1.8 + i) * .07), seal.z]);
     if (point[2] < .5) continue;
     const [x, y] = project(point);
-    const radius = Math.max(3, Math.min(6, focal * .066 / point[2]));
-    ctx.beginPath();
-    ctx.moveTo(x, y - radius);
-    ctx.lineTo(x + radius, y);
-    ctx.lineTo(x, y + radius);
-    ctx.lineTo(x - radius, y);
-    ctx.closePath();
-    ctx.strokeStyle = "#ffd780";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+    const size = Math.max(10, Math.min(17, focal * .32 / point[2]));
+    ctx.font = "700 " + size + "px monospace";
+    ctx.fillStyle = "#ffd780";
+    ctx.fillText("<+>", x, y);
   }
 }
 
@@ -618,8 +616,12 @@ function render() {
   scenery.drawImage(skyLayer, 0, 0);
   const scaleX = scene.width / width, scaleY = scene.height / height;
   drawFaces(scenery, world.concat(dynamicFaces()), scaleX, scaleY);
+  ctx.fillStyle = "#080d15";
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalAlpha = .20;
   ctx.drawImage(scene, 0, 0, width, height);
-  // Sample the lit scene for the ASCII layer while retaining the stone edges.
+  ctx.globalAlpha = 1;
+  // The lit scene supplies color and density for the visible character grid.
   pixels.drawImage(scene, 0, 0, columns, rows);
   drawGlyphs(pixels.getImageData(0, 0, columns, rows).data, columns, rows, 1, false);
   drawFirelight();
@@ -636,12 +638,17 @@ function render() {
   ctx.restore();
   modelPaint.clearRect(0, 0, modelLayer.width, modelLayer.height);
   drawFaces(modelPaint, model, scaleX, scaleY, true);
-  ctx.drawImage(modelLayer, 0, 0, width, height);
   figurePixels.clearRect(0, 0, columns * 2, rows * 2);
   figurePixels.drawImage(modelLayer, 0, 0, columns * 2, rows * 2);
+  // Keep the background grid out of the figure's finer grid.
+  modelPaint.globalCompositeOperation = "source-atop";
+  modelPaint.fillStyle = "#0a141aca";
+  modelPaint.fillRect(0, 0, modelLayer.width, modelLayer.height);
+  modelPaint.globalCompositeOperation = "source-over";
+  ctx.drawImage(modelLayer, 0, 0, width, height);
   const detail = figurePixels.getImageData(0, 0, columns * 2, rows * 2).data;
   drawGlyphs(detail, columns * 2, rows * 2, 2, true);
-  if (player.lit) warmGlow(lanternPosition, .82, .45);
+  if (player.lit) warmGlow(lanternPosition, .76, .27);
   drawBeacons();
 }
 
@@ -653,7 +660,7 @@ function resize() {
   ui.view.width = Math.round(width * dpr);
   ui.view.height = Math.round(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const glyphHeight = width > 760 ? 13 : 11;
+  const glyphHeight = width > 760 ? 15 : 12;
   rows = Math.max(20, Math.round(height / glyphHeight));
   columns = Math.max(28, Math.round(width / (glyphHeight * .62)));
   cellW = width / columns;
@@ -689,6 +696,7 @@ function nearbySeal() {
 function updateUI() {
   const count = sealCount();
   setText(ui.count, "Mühür " + count + " / " + seals.length);
+  setText(ui["seal-meter"], "[" + seals.map(seal => seal.taken ? "#" : ".").join("") + "]");
   setText(ui.objective, finished ? "Kapı açıldı." :
     count === seals.length ? "Taç kapıya dön ve mühürleri yerleştir." : "Avludaki iki mührü bul.");
   let notice = "";
